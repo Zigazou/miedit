@@ -875,4 +875,44 @@ Minitel.Decoder = class extends Minitel.Protocol {
             this.keyboardToScreen = switchOn
         }
     }
+
+    /**
+     * Enter or leave the 80 column "mode mixte" (téléinformatique), on the
+     * PRO2 MIXTE1 / MIXTE2 sequence. The emulator installs the handler; with
+     * none installed the sequence is simply ignored.
+     * @param {boolean} bool true for 80 columns, false for Videotex.
+     * @private
+     */
+    setMixedMode(bool) {
+        if(bool) this.enteredMixedMode = true
+        if(this.mixedModeHandler) this.mixedModeHandler(bool)
+    }
+
+    /**
+     * Define who is told about a change of screen mode.
+     * @param {function} handler Called with true for 80 columns.
+     */
+    setMixedModeHandler(handler) {
+        this.mixedModeHandler = handler
+    }
+
+    /**
+     * Decode bytes until the stream switches the terminal to 80 columns, and
+     * give back the ones that follow so they can be decoded as ISO 6429.
+     * @param {number[]} items
+     * @return {number[]} The bytes not consumed.
+     */
+    decodeListUntilMixedMode(items) {
+        this.enteredMixedMode = false
+
+        for(let i = 0; i < items.length; i++) {
+            this.decode(String.fromCharCode(items[i]))
+            if(this.enteredMixedMode) {
+                this.enteredMixedMode = false
+                return items.slice(i + 1)
+            }
+        }
+
+        return []
+    }
 }

@@ -34,6 +34,9 @@ x-minitel {
 }
 
 x-minitel canvas {
+    /* The 80 column mode has a wider canvas but fills the same area */
+    aspect-ratio: 320 / 250;
+
     position: relative;
     overflow: auto;
 

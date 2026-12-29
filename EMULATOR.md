@@ -95,6 +95,54 @@ requires it.
 
 You can use any sound you like instead of the standard one.
 
+The 80 column mode (mode mixte / téléinformatique)
+-------------------------------------------------
+
+A server can switch a Minitel 1B and later to what the STUM calls "mode mixte":
+25 rows of 80 columns, decoding ISO 6429 (ANSI) instead of Videotex.
+
+### Switching
+
+PRO2 MIXTE1 (`1B 3A 32 7D`) switches the emulator to 80 columns and PRO2 MIXTE2
+(`1B 3A 32 7E`) brings it back to Videotex. The Videotex page is kept and shown
+again on return.
+
+### Display
+
+The canvas becomes 640x250 where Videotex uses 320x250. A real Minitel shows
+both modes on the same area of its tube, so give the canvas a fixed ratio in
+your style sheet if one of its dimensions is `auto`:
+
+    canvas { aspect-ratio: 320 / 250; }
+
+The emulator also dispatches a bubbling `minitel-mode` event on the `x-minitel`
+element at each change, with a `detail.mixedMode` boolean.
+
+Mode mixte is monochrome: normal text is light gray and bold is bright white.
+The characters are those of the Videotex G0 set, so `|` and `_` are drawn as
+full height and full width bars.
+
+### Supported sequences
+
+| Sequence | Meaning |
+|---|---|
+| `ESC[row;colH` `ESC[row;colf` | CUP and HVP, cursor position |
+| `ESC[nA` `ESC[nB` `ESC[nC` `ESC[nD` | cursor up, down, forward, back |
+| `ESC[nJ` | ED, erase in display (0, 1, 2) |
+| `ESC[nK` | EL, erase in line (0, 1, 2) |
+| `ESC[nL` `ESC[nM` | IL and DL, insert and delete lines |
+| `ESC[n@` `ESC[nP` | ICH and DCH, insert and delete characters |
+| `ESC[4h` `ESC[4l` | SM/RM, insert and replace mode |
+| `ESC[...m` | SGR 0, 1, 4, 5, 7, 22, 24, 25, 27 |
+| `ESC 7` `ESC 8` | DECSC and DECRC, save and restore the cursor |
+| `CR` `LF` `VT` `FF` `BS` `HT` `BEL` | control characters |
+| `0x11` `0x14` | cursor on and off, as in Videotex |
+
+Colors are ignored. Other Videotex protocol sequences received in this mode are
+skipped.
+
+Clicking a word does not send it in this mode.
+
 Running the Minitel emulator
 ----------------------------
 
@@ -132,6 +180,8 @@ The following files are required in order for the emulator to work:
 - `library/minitel/decoder.js`, the "boss" which knows what to do with the
   Videotex stream.
 - `library/minitel/keyboard.js`, the keyboard.
+- `library/minitel/teleinfo-vdu.js`, the 80 column screen of the mode mixte.
+- `library/minitel/teleinfo-decoder.js`, its ISO 6429 decoder.
 - `library/minitel/minitel-emulator.js`, the emulator itself which will connect
   every part to each other.
 - `library/minitel/start-emulators.js`, an helper function instanciating a

@@ -66,6 +66,13 @@ Minitel.VDU = class {
          */
         this.globalMask = true
 
+        /**
+         * When suspended, the VDU keeps its video memory but does not draw.
+         * @member {boolean}
+         * @private
+         */
+        this.suspended = false
+
         // Helper array
         const rows = []
         range(this.grid.rows).forEach(() => rows.push(false))
@@ -136,6 +143,16 @@ Minitel.VDU = class {
             },
             1000 / frameRate
         )
+    }
+
+    /**
+     * Stop or resume drawing, for when something else uses the canvases.
+     * @param {boolean} suspended true to stop drawing, false to resume.
+     */
+    setSuspended(suspended) {
+        this.suspended = suspended
+        this.cursor.setSuspended(suspended)
+        if(!suspended) this.redraw()
     }
 
     /**
@@ -313,6 +330,8 @@ Minitel.VDU = class {
      * @private
      */
     render() {
+        if(this.suspended) return
+
         // Do not render if the fonts are not ready
         if(!this.font.G0.isReady
            || !this.font.G1.isReady

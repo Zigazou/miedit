@@ -88,6 +88,14 @@ Minitel.VDUCursor = class {
         this.previousState = ""
 
         /**
+         * When suspended, the cursor is not drawn.
+         *
+         * @member {boolean}
+         * @private
+         */
+        this.suspended = false
+
+        /**
          * The indicator helps locating the cursor when developping or editing.
          *
          * @member {boolean}
@@ -124,6 +132,15 @@ Minitel.VDUCursor = class {
                 1000 / frameRate
             )
         }
+    }
+
+    /**
+     * Stop or resume drawing, for when something else uses the canvas.
+     * @param {boolean} suspended true to stop drawing, false to resume.
+     */
+    setSuspended(suspended) {
+        this.suspended = suspended
+        this.previousState = ""
     }
 
     /**
@@ -412,6 +429,8 @@ Minitel.VDUCursor = class {
      * Draw the cursor
      */
     draw() {
+        if(this.suspended) return
+
         // Compare current and previous states to avoid unneeded drawing
         const currentState = this.currentState()
         if(currentState === this.previousState) {
