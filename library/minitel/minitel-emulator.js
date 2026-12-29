@@ -50,6 +50,12 @@ Minitel.Emulator = class {
         }
 
         /**
+         * The x-minitel element holding this emulator.
+         * @member {HTMLElement}
+         */
+        this.container = container
+
+        /**
          * Should we consume new incoming bytes?
          * @member {boolean}
          */
@@ -148,6 +154,37 @@ Minitel.Emulator = class {
             sender,
             elements.beep
         )
+
+        /**
+         * The 80 column screen of the "mode mixte" (téléinformatique) and its
+         * ISO 6429 decoder. They share the canvases with the Videotex VDU,
+         * taking them over while the mode is on.
+         * @member {Minitel.TeleinfoVDU}
+         */
+        this.teleinfoVDU = new Minitel.TeleinfoVDU(
+            elements.screen,
+            elements.cursor,
+            this.vdu.font.G0,
+            char
+        )
+
+        /**
+         * @member {Minitel.TeleinfoDecoder}
+         * @private
+         */
+        this.teleinfoDecoder = new Minitel.TeleinfoDecoder(
+            this.teleinfoVDU,
+            () => this.setMixedMode(false),
+            elements.beep
+        )
+
+        /**
+         * Is the emulator showing 80 columns rather than Videotex?
+         * @member {boolean}
+         */
+        this.mixedMode = false
+
+        this.decoder.setMixedModeHandler(bool => this.setMixedMode(bool))
 
         /**
          * The queue
@@ -261,7 +298,68 @@ Minitel.Emulator = class {
      */
     directSend(items) {
         this.queue = []
-        this.decoder.decodeList(items)
+        this.decodeChunk(items)
+    }
+
+    /**
+     * Hand a chunk of bytes to the decoder of the current screen mode. A chunk
+     * may straddle a mode change in either direction, so each decoder gives
+     * back what it did not consume and the rest goes to the other one.
+     * @param {number[]} items
+     * @private
+     */
+    decodeChunk(items) {
+        let rest = Array.from(items)
+
+        while(rest.length > 0) {
+            if(this.mixedMode) {
+                rest = this.teleinfoDecoder.decodeList(rest)
+                this.teleinfoVDU.render()
+            } else {
+                rest = this.decoder.decodeListUntilMixedMode(rest)
+            }
+        }
+    }
+
+    /**
+     * Enter or leave the 80 column mode, giving the canvases to the screen
+     * that now owns them.
+     * @param {boolean} mixed true for 80 columns, false for Videotex.
+     */
+    setMixedMode(mixed) {
+        if(this.mixedMode === mixed) return
+
+        this.mixedMode = mixed
+
+        if(mixed) {
+            // Both screens share the canvases: the Videotex one must not draw
+            // while the 80 column one is shown.
+            this.vdu.setSuspended(true)
+            this.teleinfoDecoder.reset()
+            this.teleinfoVDU.reset()
+            this.teleinfoVDU.enable()
+        } else {
+            this.teleinfoVDU.disable()
+
+            // Give the canvases back to the Videotex VDU at its own size and
+            // repaint it from its untouched video memory.
+            this.vdu.canvas.width = this.vdu.char.width * this.vdu.grid.cols
+            this.vdu.canvas.height = this.vdu.char.height * this.vdu.grid.rows
+            this.vdu.context = this.vdu.createContext()
+
+            if(this.vdu.cursor && this.vdu.cursor.canvas) {
+                this.vdu.cursor.canvas.width = this.vdu.canvas.width
+                this.vdu.cursor.canvas.height = this.vdu.canvas.height
+            }
+
+            this.vdu.setSuspended(false)
+        }
+
+        // The canvas dimensions have changed, let the page know about it.
+        this.container.dispatchEvent(new CustomEvent("minitel-mode", {
+            bubbles: true,
+            detail: { mixedMode: this.mixedMode }
+        }))
     }
 
     /**
@@ -284,7 +382,7 @@ Minitel.Emulator = class {
 
         const chunk = this.queue.slice(0, this.chunkSize)
         this.queue = this.queue.slice(this.chunkSize)
-        this.decoder.decodeList(chunk)
+        this.decodeChunk(chunk)
 
         if(this.emptyHandler && this.queue.length === 0) this.emptyHandler()
     }
@@ -332,6 +430,10 @@ Minitel.Emulator = class {
      * @param {HTMLEvent} event The event
      */
     onClick(event) {
+        // The word lookup reads the Videotex video memory, which is not what
+        // is shown in 80 columns.
+        if(this.mixedMode) return true
+
         // Get the word where the user clicked
         const rect = event.target.getBoundingClientRect()
         const keyword = this.vdu.getWordAt(

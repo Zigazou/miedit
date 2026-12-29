@@ -10,6 +10,9 @@ canvas {
     image-rendering: pixelated;
     image-rendering: -moz-crisp-edges;
 
+    /* The 80 column mode has a wider canvas but fills the same area */
+    aspect-ratio: 320 / 250;
+
     position: fixed;
     top: 0;
     bottom: 0;

@@ -25,6 +25,20 @@ Minitel.rows = 25
 Minitel.columns = 40
 
 /**
+ * Number of columns of the "mode mixte" (téléinformatique) screen. The Minitel
+ * 1B and later can be switched to it by the server.
+ * @member {number}
+ */
+Minitel.teleinfoColumns = 80
+
+/**
+ * Number of rows of the "mode mixte" screen. Unlike Videotex, which keeps row
+ * 0 for the status line, all 25 rows are addressable here.
+ * @member {number}
+ */
+Minitel.teleinfoRows = 25
+
+/**
  * Width of a Minitel character in real pixels
  * @member {number}
  */
@@ -829,7 +843,15 @@ Minitel.states =  {
     "pro1": { "*": { notImplemented: "pro1Sequence" } },
     "pro2": {
         0x69: { goto: "startFunction" },
-        0x6A: { goto: "stopFunction" }
+        0x6A: { goto: "stopFunction" },
+        0x32: { goto: "mixedMode" }
+    },
+
+    // PRO2 MIXTE1 (ESC : 2 }) switches the terminal to the 80 column
+    // téléinformatique mode, PRO2 MIXTE2 (ESC : 2 ~) brings it back.
+    "mixedMode": {
+        0x7D: { func: "setMixedMode", arg: true },
+        0x7E: { func: "setMixedMode", arg: false }
     },
 
     "startFunction": {
